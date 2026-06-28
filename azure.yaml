@@ -1,0 +1,30 @@
+name: mathnote
+metadata:
+  template: azd-init
+
+services:
+  backend:
+    project: .
+    language: ts
+    host: containerapp
+    docker:
+      path: ./backend/Dockerfile
+      context: .
+  frontend:
+    project: .
+    language: ts
+    host: containerapp
+    docker:
+      path: ./frontend/Dockerfile
+      context: .
+      buildArgs:
+        - NEXT_PUBLIC_API_URL=${BACKEND_URL}
+
+hooks:
+  postprovision:
+    windows:
+      shell: pwsh
+      run: ./scripts/postprovision.ps1
+    posix:
+      shell: sh
+      run: ./scripts/postprovision.sh
