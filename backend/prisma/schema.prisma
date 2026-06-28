@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+}
+
+enum NoticeStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CounselingType {
+  ACADEMIC
+  SCORE
+  ATTITUDE
+  PARENT_MEETING
+  GENERAL
+}
+
+model User {
+  id                        String                    @id @default(uuid())
+  email                     String                    @unique
+  passwordHash              String                    @map("password_hash")
+  name                      String
+  role                      UserRole
+  phone                     String?
+  isActive                  Boolean                   @default(true) @map("is_active")
+  createdAt                 DateTime                  @default(now()) @map("created_at")
+  updatedAt                 DateTime                  @updatedAt @map("updated_at")
+  refreshTokens             RefreshToken[]
+  teacherClasses            TeacherClass[]
+  parentStudents            ParentStudent[]
+  studentProfile            Student?                  @relation("StudentUser")
+  authoredNotices           Notice[]
+  counselingRecords         CounselingRecord[]
+  counselingSummaries       CounselingRecordSummary[]
+  noticeReadReceipts        NoticeReadReceipt[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model Student {
+  id                  String                    @id @default(uuid())
+  userId              String?                   @unique @map("user_id")
+  name                String
+  grade               String
+  schoolName          String?                   @map("school_name")
+  memo                String?
+  isActive            Boolean                   @default(true) @map("is_active")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+  user                User?                     @relation("StudentUser", fields: [userId], references: [id])
+  classStudents       ClassStudent[]
+  parentStudents      ParentStudent[]
+  noticeTargets       NoticeTargetStudent[]
+  readReceipts        NoticeReadReceipt[]
+  counselingRecords   CounselingRecord[]
+  counselingSummaries CounselingRecordSummary[]
+
+  @@map("students")
+}
+
+model ParentStudent {
+  id           String   @id @default(uuid())
+  parentUserId String   @map("parent_user_id")
+  studentId    String   @map("student_id")
+  relation     String   @default("보호자")
+  createdAt    DateTime @default(now()) @map("created_at")
+  parent       User     @relation(fields: [parentUserId], references: [id], onDelete: Cascade)
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentUserId, studentId])
+  @@map("parent_students")
+}
+
+model ClassRoom {
+  id             String            @id @default(uuid())
+  name           String
+  description    String?
+  scheduleText   String?           @map("schedule_text")
+  isActive       Boolean           @default(true) @map("is_active")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  classStudents  ClassStudent[]
+  teacherClasses TeacherClass[]
+  noticeTargets  NoticeTargetClass[]
+
+  @@map("class_rooms")
+}
+
+model ClassStudent {
+  id          String    @id @default(uuid())
+  classRoomId String    @map("class_room_id")
+  studentId   String    @map("student_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  classRoom   ClassRoom @relation(fields: [classRoomId], references: [id], onDelete: Cascade)
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([classRoomId, studentId])
+  @@map("class_students")
+}
+
+model TeacherClass {
+  id            String    @id @default(uuid())
+  teacherUserId String    @map("teacher_user_id")
+  classRoomId   String    @map("class_room_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  teacher       User      @relation(fields: [teacherUserId], references: [id], onDelete: Cascade)
+  classRoom     ClassRoom @relation(fields: [classRoomId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherUserId, classRoomId])
+  @@map("teacher_classes")
+}
+
+model Notice {
+  id             String               @id @default(uuid())
+  title          String
+  body           String
+  homework       String?
+  materials      String?
+  examDate       DateTime?            @map("exam_date") @db.Date
+  noticeDate     DateTime             @map("notice_date") @db.Date
+  authorUserId   String               @map("author_user_id")
+  status         NoticeStatus         @default(DRAFT)
+  publishedAt    DateTime?            @map("published_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  author         User                 @relation(fields: [authorUserId], references: [id])
+  targetStudents NoticeTargetStudent[]
+  targetClasses  NoticeTargetClass[]
+  readReceipts   NoticeReadReceipt[]
+
+  @@map("notices")
+}
+
+model NoticeTargetStudent {
+  id        String   @id @default(uuid())
+  noticeId  String   @map("notice_id")
+  studentId String   @map("student_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  notice    Notice   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([noticeId, studentId])
+  @@map("notice_target_students")
+}
+
+model NoticeTargetClass {
+  id          String   @id @default(uuid())
+  noticeId    String   @map("notice_id")
+  classRoomId String   @map("class_room_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  notice      Notice   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  classRoom   ClassRoom @relation(fields: [classRoomId], references: [id], onDelete: Cascade)
+
+  @@unique([noticeId, classRoomId])
+  @@map("notice_target_classes")
+}
+
+model NoticeReadReceipt {
+  id        String    @id @default(uuid())
+  noticeId  String    @map("notice_id")
+  userId    String    @map("user_id")
+  studentId String?   @map("student_id")
+  readAt    DateTime  @default(now()) @map("read_at")
+  notice    Notice    @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  student   Student?  @relation(fields: [studentId], references: [id])
+
+  @@unique([noticeId, userId])
+  @@map("notice_read_receipts")
+}
+
+model CounselingRecord {
+  id             String          @id @default(uuid())
+  studentId      String          @map("student_id")
+  authorUserId   String          @map("author_user_id")
+  counselingDate DateTime        @map("counseling_date") @db.Date
+  type           CounselingType
+  title          String
+  content        String
+  scoreSummary   String?         @map("score_summary")
+  strengths      String?
+  weaknesses     String?
+  actionItems    String?         @map("action_items")
+  deletedAt      DateTime?       @map("deleted_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  student        Student         @relation(fields: [studentId], references: [id])
+  author         User            @relation(fields: [authorUserId], references: [id])
+
+  @@index([studentId])
+  @@index([authorUserId])
+  @@index([counselingDate])
+  @@index([deletedAt])
+  @@map("counseling_records")
+}
+
+model CounselingRecordSummary {
+  id                 String    @id @default(uuid())
+  studentId          String    @map("student_id")
+  requesterUserId    String    @map("requester_user_id")
+  rangeFrom          DateTime? @map("range_from") @db.Date
+  rangeTo            DateTime? @map("range_to") @db.Date
+  summary            String
+  keyRisks           String?   @map("key_risks")
+  recommendedActions String?   @map("recommended_actions")
+  sourceRecordCount  Int       @map("source_record_count")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  student            Student   @relation(fields: [studentId], references: [id])
+  requester          User      @relation(fields: [requesterUserId], references: [id])
+
+  @@map("counseling_record_summaries")
+}
