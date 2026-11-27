@@ -522,7 +522,6 @@ PaginatedResponse<T>
 
 ### 관리자 계정
 - 이메일: `gorun@naver.com`
-- 비밀번호: azd 환경변수 `SEED_ADMIN_PASSWORD` 참조
 
 ### 배포 아키텍처 주의사항
 
